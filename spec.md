@@ -174,13 +174,16 @@ level,service,message,count,first_seen,last_seen
 Zero-byte input: stderr `error: empty input file`, exit code 1, no output file written.
 
 ## CLI
-Invocation: `python -m logsum INPUT [-o OUTPUT]`, with the package located under `src/`.
+Invocation: `python -m logsum INPUT [-o OUTPUT] [--min-count N]`, with the package located under `src/`.
 
 | Argument | Required | Meaning |
 |----------|----------|---------|
 | `INPUT` | yes | Path to the input CSV file. |
 | `-o OUTPUT`, `--output OUTPUT` | no | Path of the output CSV file. Default: `summary.csv` in the current working directory. |
+| `--min-count N` | no | Write only groups whose `count` is greater than or equal to `N`. `N` must be a decimal integer >= 1. Default: 1 (all groups). |
 | `-h`, `--help` | no | Print usage to standard output and exit with code 0. |
+
+`--min-count` is applied after aggregation. It does not change counts, `first_seen`, `last_seen`, row order, or the skipped-row messages. If no group qualifies, the output is the header row only (exit code 0). A value that is zero, negative, or not an integer is a usage error (exit code 2). With the flag omitted, behaviour is unchanged.
 
 No other flags exist. Argument parsing uses `argparse`.
 
@@ -190,7 +193,7 @@ Exit codes:
 |------|---------|
 | 0 | Success. Includes runs that skipped rows, and inputs that yield only a header row. |
 | 1 | Input or output error as listed under Edge cases (file-level problems). |
-| 2 | Usage error: missing `INPUT`, unknown flag, or a flag missing its value. Reported by `argparse` on stderr. No output file is written. |
+| 2 | Usage error: missing `INPUT`, unknown flag, a flag missing its value, or an invalid `--min-count` value. Reported by `argparse` on stderr. No output file is written. |
 
 No other exit codes are used.
 
@@ -200,7 +203,7 @@ No other exit codes are used.
 - Multiple input files, globs, and reading from standard input.
 - Writing to standard output.
 - Streaming and very large inputs. The whole input may be held in memory.
-- Time windows, filtering, and top-N selection.
+- Time windows, top-N selection, and any filtering other than `--min-count`.
 - Formats other than CSV for input or output.
 - Timezone names, DST handling, and conversion to local time. Only `Z`, numeric offsets, and naive-as-UTC are supported.
 - A `--strict` mode or any option that changes the exit code for skipped rows.
@@ -210,6 +213,8 @@ No other exit codes are used.
 
 ## Signed off
 Oleksandr Kunup — 2026-12-13
+
+Amendment, 2026-12-13: Oleksandr Kunup approved adding `--min-count N` (CLI section, exit code 2, Out of scope) for this feature only.
 
 ## Implementation notes
 - Skipped-row messages (`record N: ...`, `skipped: K`) are held in memory and printed only after the output file is written successfully. The spec says an exit-1 run prints one `error: ` line, but it does not say what happens if rows were already skipped before a file-level error such as an output write failure. Holding the messages back keeps that rule true. The cost is that a failed run shows no skipped-row messages.
