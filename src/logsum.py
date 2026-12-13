@@ -30,14 +30,15 @@ def parse_timestamp(text):
     if match is None:
         return None
     year, month, day, hour, minute, second = (int(g) for g in match.group(1, 2, 3, 4, 5, 6))
-    micro = int((match.group(7) or "").ljust(6, "0"))
+    fraction, offset_sign, offset_hh, offset_mm = match.group(7, 8, 9, 10)
+    micro = int((fraction or "").ljust(6, "0"))
     offset = timedelta()
-    if match.group(8):
-        offset_hours, offset_minutes = int(match.group(9)), int(match.group(10))
+    if offset_sign:
+        offset_hours, offset_minutes = int(offset_hh), int(offset_mm)
         if offset_hours > 23 or offset_minutes > 59:
             return None
         offset = timedelta(hours=offset_hours, minutes=offset_minutes)
-        if match.group(8) == "-":
+        if offset_sign == "-":
             offset = -offset
     try:
         local = datetime(year, month, day, hour, minute, second, micro, tzinfo=timezone(offset))
