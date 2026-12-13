@@ -6,7 +6,7 @@ import io
 import os
 import re
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 REQUIRED_COLUMNS = ("timestamp", "level", "service", "message")
 OUTPUT_COLUMNS = ["level", "service", "message", "count", "first_seen", "last_seen"]
@@ -41,7 +41,7 @@ def parse_timestamp(text):
             offset = -offset
     try:
         local = datetime(year, month, day, hour, minute, second, micro, tzinfo=timezone(offset))
-        return local.astimezone(timezone.utc)
+        return local.astimezone(UTC)
     except (ValueError, OverflowError):  # impossible date/time, or out of range
         return None
 
