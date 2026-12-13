@@ -879,3 +879,139 @@ def test_record_numbers_count_records_not_physical_lines(tmp_path):
     proc, _out = summarise(tmp_path, text)
     ok(proc)
     assert stderr_lines(proc) == ["record 3: bad timestamp", "skipped: 1"]
+
+
+# --------------------------------------------------------------------------
+# --min-count N (spec amendment)
+# --------------------------------------------------------------------------
+SPEC_EXAMPLE = lines(
+    "2026-03-01T10:00:00Z,error,API,Timeout  on /login",
+    "2026-03-01T10:05:00Z,ERROR,api,Timeout on /login",
+    "2026-03-01T10:02:00+00:00,info,db,Connected",
+    "2026-03-01T10:03:00,,db,Connected",
+    "not-a-date,INFO,db,Connected",
+    '2026-03-01T11:59:00+02:00,error,api," Timeout on /login "',
+    '2026-03-01T10:01:30.750Z,warn,web,"Slow, very slow"',
+    "2026-03-01T10:04:00Z,info,db,Connected",
+)
+
+
+def run_min_count(tmp_path, *flags, text=SPEC_EXAMPLE):
+    src = write_input(tmp_path, text)
+    out = tmp_path / "summary.csv"
+    proc = run_cli(src, "-o", out, *flags, cwd=tmp_path)
+    return proc, (out.read_bytes().decode("utf-8") if out.exists() else None)
+
+
+def test_min_count_omitted_matches_spec_example_exactly(tmp_path):
+    proc, out = run_min_count(tmp_path)
+    assert proc.returncode == 0
+    assert out == (
+        OUT_HEADER
+        + "ERROR,api,Timeout on /login,3,2026-03-01T09:59:00Z,2026-03-01T10:05:00Z\n"
+        + "INFO,db,Connected,2,2026-03-01T10:02:00Z,2026-03-01T10:04:00Z\n"
+        + "UNKNOWN,db,Connected,1,2026-03-01T10:03:00Z,2026-03-01T10:03:00Z\n"
+        + 'WARN,web,"Slow, very slow",1,2026-03-01T10:01:30Z,2026-03-01T10:01:30Z\n'
+    )
+    assert proc.stderr == b"record 6: bad timestamp\nskipped: 1\n"
+
+
+def test_min_count_one_is_byte_identical_to_omitted(tmp_path):
+    _, base = run_min_count(tmp_path)
+    proc, out = run_min_count(tmp_path, "--min-count", "1")
+    assert proc.returncode == 0
+    assert out == base
+
+
+def test_min_count_two_keeps_groups_with_count_two_or_more_in_order(tmp_path):
+    proc, out = run_min_count(tmp_path, "--min-count", "2")
+    assert proc.returncode == 0
+    assert [r[:4] for r in rows_of(out)] == [
+        ["ERROR", "api", "Timeout on /login", "3"],
+        ["INFO", "db", "Connected", "2"],
+    ]
+
+
+def test_min_count_boundary_is_inclusive(tmp_path):
+    _, out = run_min_count(tmp_path, "--min-count", "3")
+    assert [r[3] for r in rows_of(out)] == ["3"]
+    _, out = run_min_count(tmp_path, "--min-count", "4")
+    assert out == OUT_HEADER
+
+
+def test_min_count_equals_form_accepted(tmp_path):
+    proc, out = run_min_count(tmp_path, "--min-count=2")
+    assert proc.returncode == 0
+    assert len(rows_of(out)) == 2
+
+
+def test_min_count_may_precede_input(tmp_path):
+    src = write_input(tmp_path, SPEC_EXAMPLE)
+    out = tmp_path / "summary.csv"
+    proc = run_cli("--min-count", "3", src, "-o", out, cwd=tmp_path)
+    assert proc.returncode == 0
+    assert len(rows_of(out.read_text(encoding="utf-8"))) == 1
+
+
+def test_min_count_huge_value_gives_header_only_exit_0(tmp_path):
+    proc, out = run_min_count(tmp_path, "--min-count", str(10**12))
+    assert proc.returncode == 0
+    assert out == OUT_HEADER
+
+
+def test_min_count_does_not_change_skipped_messages(tmp_path):
+    proc, _ = run_min_count(tmp_path, "--min-count", "3")
+    assert proc.stdout == b""
+    assert proc.stderr == b"record 6: bad timestamp\nskipped: 1\n"
+
+
+def test_min_count_does_not_change_surviving_row_values(tmp_path):
+    _, full = run_min_count(tmp_path)
+    _, filtered = run_min_count(tmp_path, "--min-count", "2")
+    assert rows_of(filtered) == [r for r in rows_of(full) if int(r[3]) >= 2]
+
+
+def test_min_count_filters_after_aggregation_not_per_row(tmp_path):
+    # Three rows in different notations aggregate into one group of 3.
+    text = lines(
+        "2026-03-01T10:00:00Z,info,db,Up",
+        "2026-03-01T12:00:00+02:00,INFO,DB, Up ",
+        "2026-03-01T10:00:00,info,db,Up",
+    )
+    _, out = run_min_count(tmp_path, "--min-count", "3", text=text)
+    assert [r[3] for r in rows_of(out)] == ["3"]
+
+
+def test_min_count_with_header_only_input_gives_header_only(tmp_path):
+    proc, out = run_min_count(tmp_path, "--min-count", "2", text=lines())
+    assert proc.returncode == 0
+    assert out == OUT_HEADER
+
+
+def test_min_count_does_not_mask_file_level_errors(tmp_path):
+    proc, out = run_min_count(tmp_path, "--min-count", "2", text=b"")
+    assert proc.returncode == 1
+    assert proc.stderr == b"error: empty input file\n"
+    assert out is None
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "abc", "2.5", "", "1e3", "0x2", " "])
+def test_min_count_invalid_value_exit_2_and_no_output(tmp_path, value):
+    proc, out = run_min_count(tmp_path, "--min-count", value)
+    assert proc.returncode == 2
+    assert proc.stdout == b""
+    assert proc.stderr != b""
+    assert out is None
+
+
+def test_min_count_missing_value_exit_2_and_no_output(tmp_path):
+    src = write_input(tmp_path, SPEC_EXAMPLE)
+    proc = run_cli(src, "--min-count", cwd=tmp_path)
+    assert proc.returncode == 2
+    assert not (tmp_path / "summary.csv").exists()
+
+
+def test_help_mentions_min_count(tmp_path):
+    proc = run_cli("--help", cwd=tmp_path)
+    assert proc.returncode == 0
+    assert b"--min-count" in proc.stdout

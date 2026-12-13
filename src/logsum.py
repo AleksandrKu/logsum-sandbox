@@ -118,6 +118,17 @@ def write_summary(path, groups):
         raise LogsumError(str(e)) from e
 
 
+def positive_int(text):
+    """argparse type: a decimal integer >= 1."""
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid integer: {text!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be an integer >= 1: {text!r}")
+    return value
+
+
 def same_file(a, b):
     try:
         return os.path.samefile(a, b)
@@ -132,6 +143,10 @@ def main(argv=None):
         "-o", "--output", default="summary.csv", metavar="OUTPUT",
         help="path of the output CSV file (default: summary.csv)",
     )
+    parser.add_argument(
+        "--min-count", type=positive_int, default=1, metavar="N",
+        help="only output groups with count >= N (integer >= 1; default: 1)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -140,6 +155,7 @@ def main(argv=None):
         if same_file(args.input, args.output):
             raise LogsumError("output path must differ from input path")
         groups, skipped = summarise(records, columns)
+        groups = {key: value for key, value in groups.items() if value[0] >= args.min_count}
         write_summary(args.output, groups)
     except LogsumError as e:
         print(f"error: {e}", file=sys.stderr)
