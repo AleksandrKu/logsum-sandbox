@@ -31,6 +31,7 @@ def run_cli(*args, cwd):
         env=env,
         capture_output=True,
         timeout=60,
+        check=False,
     )
 
 
@@ -327,7 +328,7 @@ def test_skipped_messages_in_record_order_then_summary_line(tmp_path):
         "2026-03-01T10:00:00Z,INFO,db,a",
         "bad4,INFO,db,a",
     )
-    proc, out = summarise(tmp_path, text)
+    proc, _out = summarise(tmp_path, text)
     ok(proc)
     assert stderr_lines(proc) == [
         "record 2: bad timestamp",
@@ -367,7 +368,7 @@ def test_wrong_field_count_skipped_with_own_message(tmp_path):
 
 
 def test_no_skipped_line_when_nothing_skipped(tmp_path):
-    proc, out = summarise(tmp_path, lines("2026-03-01T10:00:00Z,INFO,db,m"))
+    proc, _out = summarise(tmp_path, lines("2026-03-01T10:00:00Z,INFO,db,m"))
     ok(proc)
     assert proc.stderr == b""
 
@@ -875,6 +876,6 @@ def test_record_numbers_count_records_not_physical_lines(tmp_path):
         '2026-03-01T10:00:00Z,INFO,db,"multi\nline\nmessage"\n'  # record 2 spans 3 lines
         "bad,INFO,db,m\n"  # record 3
     )
-    proc, out = summarise(tmp_path, text)
+    proc, _out = summarise(tmp_path, text)
     ok(proc)
     assert stderr_lines(proc) == ["record 3: bad timestamp", "skipped: 1"]
