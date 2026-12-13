@@ -1,0 +1,9 @@
+timestamp,level,service,message
+2026-03-01T10:00:00Z,error,API,Timeout  on /login
+2026-03-01T10:05:00Z,ERROR,api,Timeout on /login
+2026-03-01T10:02:00+00:00,info,db,Connected
+2026-03-01T10:03:00,,db,Connected
+not-a-date,INFO,db,Connected
+2026-03-01T11:59:00+02:00,error,api," Timeout on /login "
+2026-03-01T10:01:30.750Z,warn,web,"Slow, very slow"
+2026-03-01T10:04:00Z,info,db,Connected

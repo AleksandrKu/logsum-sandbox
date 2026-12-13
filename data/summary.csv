@@ -1,0 +1,5 @@
+level,service,message,count,first_seen,last_seen
+ERROR,api,Timeout on /login,3,2026-03-01T09:59:00Z,2026-03-01T10:05:00Z
+INFO,db,Connected,2,2026-03-01T10:02:00Z,2026-03-01T10:04:00Z
+UNKNOWN,db,Connected,1,2026-03-01T10:03:00Z,2026-03-01T10:03:00Z
+WARN,web,"Slow, very slow",1,2026-03-01T10:01:30Z,2026-03-01T10:01:30Z
